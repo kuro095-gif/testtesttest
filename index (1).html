@@ -1,0 +1,233 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
+<title>구구단 게임</title>
+<style>
+  :root{--bg:#fff8ec;--card:#fff;--ink:#2d2a32;--main:#ff7a59;--sub:#3bb0a5;--soft:#ffe3d6;--bad:#e5484d;--good:#2f9e44}
+  *{box-sizing:border-box;margin:0;padding:0;font-family:"Pretendard","Apple SD Gothic Neo","Malgun Gothic",sans-serif}
+  body{background:var(--bg);color:var(--ink);min-height:100vh;display:flex;justify-content:center;align-items:flex-start;padding:20px 12px}
+  .app{width:100%;max-width:440px}
+  h1{text-align:center;font-size:2rem;margin:8px 0 18px}
+  h1 span{color:var(--main)}
+  .card{background:var(--card);border-radius:22px;padding:22px;box-shadow:0 6px 0 #f1dcc8}
+  .hidden{display:none!important}
+  .label{font-weight:700;margin:4px 0 10px}
+  .dans{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-bottom:18px}
+  .dan{border:2px solid var(--soft);background:#fff;border-radius:12px;padding:10px 0;font-size:1rem;font-weight:700;cursor:pointer;color:var(--ink)}
+  .dan.on{background:var(--main);border-color:var(--main);color:#fff}
+  .modes{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:18px}
+  .mode{border:2px solid var(--soft);background:#fff;border-radius:12px;padding:12px 6px;cursor:pointer;font-weight:700;color:var(--ink)}
+  .mode small{display:block;font-weight:400;font-size:.78rem;margin-top:4px;color:#7a7480}
+  .mode.on{border-color:var(--sub);background:#e4f6f4}
+  .big{width:100%;border:none;border-radius:16px;padding:16px;font-size:1.2rem;font-weight:800;background:var(--main);color:#fff;cursor:pointer;box-shadow:0 4px 0 #d95c3e}
+  .big:active{transform:translateY(3px);box-shadow:0 1px 0 #d95c3e}
+  .best{text-align:center;margin-top:14px;color:#7a7480;font-size:.9rem}
+  .hud{display:flex;justify-content:space-between;font-weight:700;margin-bottom:10px}
+  .bar{height:10px;background:var(--soft);border-radius:10px;overflow:hidden;margin-bottom:18px}
+  .bar div{height:100%;background:var(--sub);width:100%;transition:width .2s linear}
+  .q{text-align:center;font-size:3rem;font-weight:800;margin:6px 0}
+  .ans{text-align:center;font-size:2.4rem;font-weight:800;min-height:3.4rem;border-bottom:3px dashed var(--soft);margin:0 40px 10px;color:var(--main)}
+  .msg{text-align:center;height:1.6rem;font-weight:700}
+  .ok{color:var(--good)} .no{color:var(--bad)}
+  .pad{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:10px}
+  .pad button{padding:16px 0;font-size:1.5rem;font-weight:800;border:none;border-radius:14px;background:#f6efe6;color:var(--ink);cursor:pointer}
+  .pad button:active{background:var(--soft)}
+  .pad .go{background:var(--sub);color:#fff}
+  .shake{animation:sh .3s}
+  @keyframes sh{25%{transform:translateX(-8px)}75%{transform:translateX(8px)}}
+  .pop{animation:pp .3s}
+  @keyframes pp{50%{transform:scale(1.15)}}
+  .result{text-align:center}
+  .score{font-size:3.4rem;font-weight:900;color:var(--main);margin:10px 0}
+  .stats{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:14px 0}
+  .stats div{background:#f6efe6;border-radius:12px;padding:10px 4px;font-size:.85rem}
+  .stats b{display:block;font-size:1.3rem}
+  .wrong{text-align:left;background:#fff3f3;border-radius:12px;padding:12px;margin-bottom:14px;font-size:.95rem;line-height:1.7}
+  .row2{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+  .ghost{background:#fff;color:var(--ink);border:2px solid var(--soft);box-shadow:none}
+</style>
+</head>
+<body>
+<div class="app">
+  <h1>🎲 <span>구구단</span> 게임</h1>
+
+  <!-- 시작 화면 -->
+  <div id="start" class="card">
+    <p class="label">연습할 단을 고르세요</p>
+    <div class="dans" id="dans"></div>
+    <p class="label">게임 방식</p>
+    <div class="modes">
+      <button class="mode on" data-mode="time">⏱ 60초 도전<small>시간 안에 많이 맞히기</small></button>
+      <button class="mode" data-mode="count">📝 20문제<small>정확하게 풀기</small></button>
+    </div>
+    <button class="big" id="startBtn">시작하기</button>
+    <p class="best" id="best"></p>
+  </div>
+
+  <!-- 게임 화면 -->
+  <div id="game" class="card hidden">
+    <div class="hud"><span id="info"></span><span>점수 <span id="pt">0</span> · 🔥<span id="combo">0</span></span></div>
+    <div class="bar"><div id="bar"></div></div>
+    <div class="q" id="q"></div>
+    <div class="ans" id="ans"></div>
+    <div class="msg" id="msg"></div>
+    <div class="pad" id="pad"></div>
+  </div>
+
+  <!-- 결과 화면 -->
+  <div id="result" class="card result hidden">
+    <p class="label" id="rTitle">결과</p>
+    <div class="score" id="rScore">0</div>
+    <div class="stats">
+      <div>맞힘<b id="rOk">0</b></div>
+      <div>틀림<b id="rNo">0</b></div>
+      <div>최고 콤보<b id="rCombo">0</b></div>
+    </div>
+    <div class="wrong hidden" id="rWrong"></div>
+    <div class="row2">
+      <button class="big ghost" id="homeBtn">처음으로</button>
+      <button class="big" id="againBtn">다시 하기</button>
+    </div>
+  </div>
+</div>
+
+<script>
+const $ = id => document.getElementById(id);
+let selected = new Set([2,3,4,5,6,7,8,9]);
+let mode = "time";
+const TIME = 60, COUNT = 20;
+let s; // 게임 상태
+let timer;
+
+// 단 버튼
+const dansEl = $("dans");
+["전체",2,3,4,5,6,7,8,9].forEach(d=>{
+  const b=document.createElement("button");
+  b.className="dan"; b.textContent = d==="전체" ? "전체" : d+"단"; b.dataset.d=d;
+  b.onclick=()=>{
+    if(d==="전체"){ selected = selected.size===8 ? new Set() : new Set([2,3,4,5,6,7,8,9]); }
+    else { selected.has(d)?selected.delete(d):selected.add(d); }
+    drawDans();
+  };
+  dansEl.appendChild(b);
+});
+function drawDans(){
+  dansEl.querySelectorAll(".dan").forEach(b=>{
+    const d=b.dataset.d;
+    b.classList.toggle("on", d==="전체" ? selected.size===8 : selected.has(+d));
+  });
+}
+drawDans();
+
+// 모드 버튼
+document.querySelectorAll(".mode").forEach(b=>b.onclick=()=>{
+  document.querySelectorAll(".mode").forEach(x=>x.classList.remove("on"));
+  b.classList.add("on"); mode=b.dataset.mode; showBest();
+});
+
+// 숫자 패드
+["1","2","3","4","5","6","7","8","9","⌫","0","확인"].forEach(k=>{
+  const b=document.createElement("button");
+  b.textContent=k; if(k==="확인") b.className="go";
+  b.onclick=()=>press(k);
+  $("pad").appendChild(b);
+});
+document.addEventListener("keydown",e=>{
+  if($("game").classList.contains("hidden")) return;
+  if(/^[0-9]$/.test(e.key)) press(e.key);
+  else if(e.key==="Backspace") press("⌫");
+  else if(e.key==="Enter") press("확인");
+});
+
+// 최고 기록 (브라우저에 저장)
+function bestKey(){ return "gugudan_best_"+mode; }
+function getBest(){ try{ return +localStorage.getItem(bestKey())||0; }catch(e){ return 0; } }
+function setBest(v){ try{ localStorage.setItem(bestKey(),v); }catch(e){} }
+function showBest(){ const b=getBest(); $("best").textContent = b ? `🏆 이 방식 최고 점수: ${b}점` : ""; }
+showBest();
+
+function show(id){ ["start","game","result"].forEach(x=>$(x).classList.toggle("hidden",x!==id)); }
+
+function start(){
+  if(selected.size===0){ alertBox("단을 하나 이상 골라 주세요"); return; }
+  s={score:0,combo:0,maxCombo:0,ok:0,no:0,n:0,input:"",left:TIME,wrong:[],a:0,b:0,last:""};
+  $("pt").textContent=0; $("combo").textContent=0;
+  show("game"); next();
+  clearInterval(timer);
+  if(mode==="time"){
+    timer=setInterval(()=>{
+      s.left-=0.1;
+      if(s.left<=0){ s.left=0; finish(); }
+      drawHud();
+    },100);
+  }
+  drawHud();
+}
+function alertBox(t){ $("best").textContent="⚠ "+t; $("best").style.color="var(--bad)"; setTimeout(()=>{ $("best").style.color=""; showBest(); },1500); }
+
+function next(){
+  const arr=[...selected]; let a,b,key;
+  do{ a=arr[Math.floor(Math.random()*arr.length)]; b=Math.floor(Math.random()*9)+1; key=a+"x"+b; }
+  while(key===s.last && !(arr.length===1 && false));
+  s.a=a; s.b=b; s.last=key; s.input=""; s.n++;
+  $("q").textContent=`${a} × ${b}`;
+  $("ans").textContent="?";
+  drawHud();
+}
+function drawHud(){
+  if(mode==="time"){
+    $("info").textContent=`⏱ ${Math.ceil(s.left)}초`;
+    $("bar").style.width=(s.left/TIME*100)+"%";
+  }else{
+    $("info").textContent=`📝 ${Math.min(s.n,COUNT)} / ${COUNT}`;
+    $("bar").style.width=((s.n-1)/COUNT*100)+"%";
+  }
+}
+function press(k){
+  if(k==="⌫"){ s.input=s.input.slice(0,-1); }
+  else if(k==="확인"){ check(); return; }
+  else if(s.input.length<2){ s.input+=k; }
+  $("ans").textContent=s.input||"?";
+}
+function check(){
+  if(!s.input) return;
+  const right=s.a*s.b, msg=$("msg"), ans=$("ans");
+  if(+s.input===right){
+    s.ok++; s.combo++; s.maxCombo=Math.max(s.maxCombo,s.combo);
+    const gain=10+Math.min(s.combo-1,10)*2; // 콤보 보너스
+    s.score+=gain;
+    msg.className="msg ok"; msg.textContent= s.combo>=3 ? `정답! 🔥${s.combo}콤보 +${gain}` : `정답! +${gain}`;
+    ans.classList.remove("pop"); void ans.offsetWidth; ans.classList.add("pop");
+  }else{
+    s.no++; s.combo=0;
+    s.wrong.push(`${s.a} × ${s.b} = <b>${right}</b> (내 답: ${s.input})`);
+    msg.className="msg no"; msg.textContent=`아쉬워요! 정답은 ${right}`;
+    ans.classList.remove("shake"); void ans.offsetWidth; ans.classList.add("shake");
+  }
+  $("pt").textContent=s.score; $("combo").textContent=s.combo;
+  if(mode==="count" && s.n>=COUNT){ setTimeout(finish,500); return; }
+  setTimeout(next, +s.input===right ? 250 : 700);
+  s.input="";
+}
+function finish(){
+  clearInterval(timer);
+  if($("game").classList.contains("hidden")) return;
+  const prev=getBest(), isNew=s.score>prev;
+  if(isNew) setBest(s.score);
+  $("rTitle").textContent = isNew && s.score>0 ? "🎉 최고 기록 달성!" : "게임 끝!";
+  $("rScore").textContent=s.score+"점";
+  $("rOk").textContent=s.ok; $("rNo").textContent=s.no; $("rCombo").textContent=s.maxCombo;
+  const w=$("rWrong");
+  if(s.wrong.length){ w.innerHTML="<b>📌 틀린 문제 다시 보기</b><br>"+s.wrong.join("<br>"); w.classList.remove("hidden"); }
+  else w.classList.add("hidden");
+  $("msg").textContent="";
+  show("result");
+}
+$("startBtn").onclick=start;
+$("againBtn").onclick=start;
+$("homeBtn").onclick=()=>{ show("start"); showBest(); };
+</script>
+</body>
+</html>
