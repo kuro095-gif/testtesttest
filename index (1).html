@@ -32,6 +32,7 @@
   .msg{text-align:center;height:1.6rem;font-weight:700}
   .ok{color:var(--good)} .no{color:var(--bad)}
   .pad{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:10px}
+  button{touch-action:manipulation;-webkit-tap-highlight-color:transparent}
   .pad button{padding:16px 0;font-size:1.5rem;font-weight:800;border:none;border-radius:14px;background:#f6efe6;color:var(--ink);cursor:pointer}
   .pad button:active{background:var(--soft)}
   .pad .go{background:var(--sub);color:#fff}
@@ -99,7 +100,7 @@ let selected = new Set([2,3,4,5,6,7,8,9]);
 let mode = "time";
 const TIME = 60, COUNT = 20;
 let s; // 게임 상태
-let timer;
+let timer, waitT;
 
 // 단 버튼
 const dansEl = $("dans");
@@ -131,7 +132,7 @@ document.querySelectorAll(".mode").forEach(b=>b.onclick=()=>{
 ["1","2","3","4","5","6","7","8","9","⌫","0","확인"].forEach(k=>{
   const b=document.createElement("button");
   b.textContent=k; if(k==="확인") b.className="go";
-  b.onclick=()=>press(k);
+  b.onclick=()=>{ press(k); b.blur(); };
   $("pad").appendChild(b);
 });
 document.addEventListener("keydown",e=>{
@@ -139,6 +140,8 @@ document.addEventListener("keydown",e=>{
   if(/^[0-9]$/.test(e.key)) press(e.key);
   else if(e.key==="Backspace") press("⌫");
   else if(e.key==="Enter") press("확인");
+  else return;
+  e.preventDefault(); // 버튼에 포커스가 있을 때 Enter가 두 번 눌리는 것 방지
 });
 
 // 최고 기록 (브라우저에 저장)
@@ -152,10 +155,10 @@ function show(id){ ["start","game","result"].forEach(x=>$(x).classList.toggle("h
 
 function start(){
   if(selected.size===0){ alertBox("단을 하나 이상 골라 주세요"); return; }
-  s={score:0,combo:0,maxCombo:0,ok:0,no:0,n:0,input:"",left:TIME,wrong:[],a:0,b:0,last:""};
-  $("pt").textContent=0; $("combo").textContent=0;
+  clearInterval(timer); clearTimeout(waitT);
+  s={score:0,combo:0,maxCombo:0,ok:0,no:0,n:0,input:"",left:TIME,wrong:[],a:0,b:0,last:"",lock:false};
+  $("pt").textContent=0; $("combo").textContent=0; $("msg").textContent="";
   show("game"); next();
-  clearInterval(timer);
   if(mode==="time"){
     timer=setInterval(()=>{
       s.left-=0.1;
@@ -170,8 +173,8 @@ function alertBox(t){ $("best").textContent="⚠ "+t; $("best").style.color="var
 function next(){
   const arr=[...selected]; let a,b,key;
   do{ a=arr[Math.floor(Math.random()*arr.length)]; b=Math.floor(Math.random()*9)+1; key=a+"x"+b; }
-  while(key===s.last && !(arr.length===1 && false));
-  s.a=a; s.b=b; s.last=key; s.input=""; s.n++;
+  while(key===s.last);
+  s.a=a; s.b=b; s.last=key; s.input=""; s.n++; s.lock=false;
   $("q").textContent=`${a} × ${b}`;
   $("ans").textContent="?";
   drawHud();
@@ -186,6 +189,7 @@ function drawHud(){
   }
 }
 function press(k){
+  if(s.lock) return; // 정답 확인 후 다음 문제가 나오기 전에는 입력 막기
   if(k==="⌫"){ s.input=s.input.slice(0,-1); }
   else if(k==="확인"){ check(); return; }
   else if(s.input.length<2){ s.input+=k; }
@@ -193,8 +197,9 @@ function press(k){
 }
 function check(){
   if(!s.input) return;
-  const right=s.a*s.b, msg=$("msg"), ans=$("ans");
-  if(+s.input===right){
+  s.lock=true;
+  const right=s.a*s.b, msg=$("msg"), ans=$("ans"), correct=(+s.input===right);
+  if(correct){
     s.ok++; s.combo++; s.maxCombo=Math.max(s.maxCombo,s.combo);
     const gain=10+Math.min(s.combo-1,10)*2; // 콤보 보너스
     s.score+=gain;
@@ -207,12 +212,12 @@ function check(){
     ans.classList.remove("shake"); void ans.offsetWidth; ans.classList.add("shake");
   }
   $("pt").textContent=s.score; $("combo").textContent=s.combo;
-  if(mode==="count" && s.n>=COUNT){ setTimeout(finish,500); return; }
-  setTimeout(next, +s.input===right ? 250 : 700);
   s.input="";
+  if(mode==="count" && s.n>=COUNT){ waitT=setTimeout(finish,500); return; }
+  waitT=setTimeout(next, correct ? 250 : 700);
 }
 function finish(){
-  clearInterval(timer);
+  clearInterval(timer); clearTimeout(waitT);
   if($("game").classList.contains("hidden")) return;
   const prev=getBest(), isNew=s.score>prev;
   if(isNew) setBest(s.score);
